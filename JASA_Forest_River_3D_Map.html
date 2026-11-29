@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ta">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>JASA 3D Battle Arena</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:#fff;font-family:Arial,sans-serif;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;pointer-events:none;gap:8px}
+.panel{background:#07131dcc;border:1px solid #ffffff44;border-radius:12px;padding:8px 11px;font-size:13px}
+#help{position:fixed;top:62px;left:10px}
+#controls{position:fixed;left:0;right:0;bottom:14px;display:flex;justify-content:space-between;align-items:end;padding:0 16px}
+#stick{width:116px;height:116px;border-radius:50%;background:#ffffff22;border:2px solid #ffffff88;position:relative;touch-action:none}
+#knob{position:absolute;width:48px;height:48px;left:32px;top:32px;border-radius:50%;background:#dcecffbb;border:2px solid white}
+#buttons{display:flex;align-items:end;gap:10px}
+button{border:2px solid white;border-radius:50%;color:white;background:#c33d3ddd;width:70px;height:70px;font-weight:bold}
+#jump{width:60px;height:60px;background:#286dcddd}
+#overlay{position:fixed;inset:0;background:#061019dd;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
+#box{max-width:360px;background:#14251f;border:1px solid #7da88c;border-radius:18px;padding:24px}
+h1{margin:0 0 8px;color:#a8ffbe;letter-spacing:3px}
+#start{border:0;border-radius:12px;background:#91f5aa;color:#102018;width:auto;height:auto;padding:13px 28px;font-size:17px}
+.small{font-size:13px;line-height:1.5;color:#d5e3dc}
+</style>
+</head>
+<body>
+<div id="game"></div><div id="reticle" style="position:fixed;left:50%;top:50%;width:24px;height:24px;transform:translate(-50%,-50%);pointer-events:none;z-index:2"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 1v6M12 17v6M1 12h6M17 12h6" stroke="white" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="2" fill="#fff"/></svg></div>
+<div id="hud"><div class="panel">JASA • 3D ARENA<br><b id="hp">HP 100</b></div><div class="panel">KILLS: <b id="kills">0</b><br>ENEMIES: <b id="left">5</b><br>GUN: <b id="gunName">RIFLE</b><br>AMMO: <b id="ammo">30 / 30</b></div></div>
+<div id="help" class="panel">Joystick: நகர்வு<br>திரையை இழுத்து camera திருப்பவும்</div>
+<div id="controls"><div id="stick"><div id="knob"></div></div><div id="buttons"><button id="jump">JUMP</button><button id="weapon" style="background:#536b9ddd">GUN</button><button id="scope" style="background:#347c69dd">SCOPE</button><button id="reload" style="background:#8a6b25dd">RELOAD</button><button id="fire">FIRE</button></div></div>
+<div id="overlay"><div id="box"><h1>JASA 3D</h1><p>3D Third-Person Battle Arena</p><p class="small">Joystick மூலம் நகருங்கள். FIRE அழுத்தி எதிரிகளைச் சுடுங்கள். திரையை இடது / வலது இழுத்து camera-வைத் திருப்புங்கள்.</p><button id="start">PLAY NOW</button><p class="small">இந்த 3D prototype-க்கு இணைய இணைப்பு தேவை. இது இன்னும் ஆரம்பகட்ட single-player demo; multiplayer அல்லது APK அல்ல.</p></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=> {
+const host=document.getElementById('game');
+if(!window.THREE){document.getElementById('box').innerHTML='<h1>JASA 3D</h1><p>3D engine load ஆகவில்லை.</p><p class="small">Internet connection ON செய்து Chrome-ல் மீண்டும் திறக்கவும்.</p><button id="retry">RELOAD</button>';document.getElementById('retry').onclick=()=>location.reload();return;}
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9ab8bd);scene.fog=new THREE.Fog(0x9ab8bd,24,105);
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,200);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;host.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdff3ff,0x435b37,2));
+const sun=new THREE.DirectionalLight(0xffffff,2.1);sun.position.set(-12,24,10);sun.castShadow=true;scene.add(sun);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),new THREE.MeshStandardMaterial({color:0x315c37,roughness:1}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+// Forest floor details and a winding river.
+const riverMat=new THREE.MeshStandardMaterial({color:0x287f9c,roughness:.22,metalness:.12});
+const river=new THREE.Mesh(new THREE.PlaneGeometry(11,190),riverMat);river.rotation.x=-Math.PI/2;river.rotation.z=-.16;river.position.set(18,.035,0);scene.add(river);
+const bankMat=mat(0x7b7048);
+for(let side of [-1,1]){const bank=new THREE.Mesh(new THREE.PlaneGeometry(2.4,190),bankMat);bank.rotation.x=-Math.PI/2;bank.rotation.z=-.16;bank.position.set(18+side*6.1,.025,0);scene.add(bank);}
+const grid=new THREE.GridHelper(180,45,0x456344,0x456344);grid.position.y=.012;grid.material.transparent=true;grid.material.opacity=.12;scene.add(grid);
+const mat=(color,roughness=.8)=>new THREE.MeshStandardMaterial({color,roughness});
+const player=new THREE.Group();scene.add(player);
+const body=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.75,4,8),mat(0x268be8));body.position.y=1.05;body.castShadow=true;player.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.28,16,12),mat(0xf0c5a0));head.position.y=1.78;head.castShadow=true;player.add(head);
+const gun=new THREE.Mesh(new THREE.BoxGeometry(.16,.16,.9),mat(0x222831));gun.position.set(.35,1.25,-.48);player.add(gun);
+const bots=[],bullets=[];let kills=0,hp=100,active=false,gameOver=false,move={x:0,y:0},yaw=0,cameraYaw=0,jump=0,fireCooldown=0,ammo=30,reloading=false,reloadTimer=0,weaponIndex=0,scoped=false;
+function makeBot(x,z){let g=new THREE.Group();g.position.set(x,0,z);scene.add(g);let bm=new THREE.Mesh(new THREE.CapsuleGeometry(.4,.72,4,8),mat(0xc83e43));bm.position.y=1;bm.castShadow=true;g.add(bm);let h=new THREE.Mesh(new THREE.SphereGeometry(.26,14,10),mat(0xd9ad8b));h.position.y=1.72;g.add(h);g.userData={hp:3,cd:1+Math.random()*2};bots.push(g)}
+for(let i=0;i<5;i++)makeBot((Math.random()-.5)*34,(Math.random()-.5)*34);
+for(let i=0;i<115;i++){let x=(Math.random()-.5)*150,z=(Math.random()-.5)*150;if(Math.hypot(x,z)<10||Math.abs(x-18)<9)continue;let tree=new THREE.Group();let height=rand(5.5,9.5),radius=rand(.38,.72);let trunk=new THREE.Mesh(new THREE.CylinderGeometry(radius*.65,radius,height*.58,9),mat(0x59402a));trunk.position.y=height*.29;trunk.castShadow=true;tree.add(trunk);for(let layer=0;layer<3;layer++){let crown=new THREE.Mesh(new THREE.ConeGeometry(rand(2.2,3.2),height*.48,9),mat(layer===0?0x1c4b2d:0x28613a));crown.position.y=height*.48+layer*height*.16;crown.castShadow=true;tree.add(crown)}tree.position.set(x,0,z);scene.add(tree)}
+for(let i=0;i<48;i++){let x=(Math.random()-.5)*140,z=(Math.random()-.5)*140;if(Math.abs(x-18)<10)continue;let bush=new THREE.Mesh(new THREE.DodecahedronGeometry(rand(.45,1.05),1),mat(0x315b32));bush.position.set(x,.55,z);bush.scale.y=.75;bush.castShadow=true;scene.add(bush)}
+for(let i=0;i<18;i++){let x=(Math.random()-.5)*120,z=(Math.random()-.5)*120;if(Math.abs(x-18)<10)continue;let rock=new THREE.Mesh(new THREE.DodecahedronGeometry(rand(.5,1.1),0),mat(0x77796d));rock.position.set(x,.45,z);rock.scale.set(1,.65,1.2);scene.add(rock)}
+for(let i=0;i<9;i++){let b=new THREE.Mesh(new THREE.BoxGeometry(3,1.5,3),mat(0x9a8a70));b.position.set((Math.random()-.5)*65,.75,(Math.random()-.5)*65);scene.add(b)}
+const v=(x,y,z)=>new THREE.Vector3(x,y,z);
+function getAimDirection(){return v(-Math.sin(cameraYaw),0,-Math.cos(cameraYaw)).normalize()}
+function updateGunAim(){
+ const aim=getAimDirection();
+ const worldAimQuat=new THREE.Quaternion().setFromUnitVectors(v(0,0,-1),aim);
+ const playerWorldQuat=player.quaternion.clone();
+ gun.quaternion.copy(playerWorldQuat.invert().multiply(worldAimQuat));
+}
+const weapons=[
+ {name:"RIFLE",mag:30,damage:1,rate:.18,speed:36,reload:1.35},
+ {name:"SMG",mag:40,damage:1,rate:.10,speed:32,reload:1.5},
+ {name:"SHOTGUN",mag:8,damage:3,rate:.65,speed:25,reload:1.7}
+];
+function currentWeapon(){return weapons[weaponIndex]}
+function refreshAmmo(){document.getElementById("ammo").textContent=ammo+" / "+currentWeapon().mag;document.getElementById("gunName").textContent=currentWeapon().name}
+function changeWeapon(){if(!active||gameOver)return;weaponIndex=(weaponIndex+1)%weapons.length;ammo=currentWeapon().mag;reloading=false;reloadTimer=0;document.getElementById("reload").textContent="RELOAD";refreshAmmo()}
+function toggleScope(){if(!active||gameOver)return;scoped=!scoped;camera.fov=scoped?42:68;camera.updateProjectionMatrix();document.getElementById("scope").textContent=scoped?"SCOPE ON":"SCOPE"}
+function reload(){if(!active||gameOver||reloading||ammo===30)return;reloading=true;reloadTimer=currentWeapon().reload;document.getElementById("reload").textContent="..."}
+function shoot(){if(!active||gameOver||fireCooldown>0||reloading)return;if(ammo<=0){reload();return}const weapon=currentWeapon();ammo--;refreshAmmo();fireCooldown=weapon.rate;
+ // Aim follows the camera direction, independently of the character's movement-facing direction.
+ updateGunAim();player.updateMatrixWorld(true);
+ const dir=getAimDirection();
+ const origin=gun.getWorldPosition(new THREE.Vector3()).add(dir.clone().multiplyScalar(.52)).add(v(0,0.02,0));
+ const mesh=new THREE.Mesh(new THREE.SphereGeometry(.09,8,8),mat(0xffe58a));
+ mesh.position.copy(origin);scene.add(mesh);
+ bullets.push({mesh,vel:dir.multiplyScalar(weapon.speed),life:1.5,damage:weapon.damage})}
+function reset(){player.position.set(0,0,0);yaw=0;cameraYaw=0;hp=100;kills=0;fireCooldown=0;weaponIndex=0;scoped=false;camera.fov=68;camera.updateProjectionMatrix();ammo=currentWeapon().mag;reloading=false;reloadTimer=0;document.getElementById("reload").textContent="RELOAD";document.getElementById("scope").textContent="SCOPE";refreshAmmo();for(const b of bots)scene.remove(b);bots.length=0;for(let i=0;i<5;i++)makeBot((Math.random()-.5)*34,(Math.random()-.5)*34);for(const b of bullets)scene.remove(b.mesh);bullets.length=0;document.getElementById('hp').textContent='HP 100';document.getElementById('kills').textContent='0';document.getElementById('left').textContent='5';gameOver=false;active=true;document.getElementById('overlay').style.display='none'}
+function end(title){gameOver=true;active=false;document.getElementById('overlay').style.display='flex';document.getElementById('box').innerHTML=`<h1>${title}</h1><p>Kills: ${kills}</p><button id="again">PLAY AGAIN</button>`;document.getElementById('again').onclick=reset}
+function update(dt){if(active&&!gameOver){fireCooldown=Math.max(0,fireCooldown-dt);if(reloading){reloadTimer-=dt;if(reloadTimer<=0){ammo=currentWeapon().mag;reloading=false;document.getElementById("reload").textContent="RELOAD";refreshAmmo()}}const forward=v(Math.sin(cameraYaw),0,-Math.cos(cameraYaw)),right=v(Math.cos(cameraYaw),0,Math.sin(cameraYaw));const dir=forward.multiplyScalar(-move.y).add(right.multiplyScalar(move.x));if(dir.lengthSq()>0){dir.normalize();player.position.addScaledVector(dir,dt*7);yaw=Math.atan2(dir.x,-dir.z)}player.position.x=THREE.MathUtils.clamp(player.position.x,-82,82);player.position.z=THREE.MathUtils.clamp(player.position.z,-82,82);player.rotation.y=yaw;updateGunAim(); if(jump>0){jump=Math.max(0,jump-dt);body.position.y=1.05+Math.sin((.45-jump)/.45*Math.PI)*1.1;head.position.y=1.78+body.position.y-1.05}else{body.position.y=1.05;head.position.y=1.78}
+ for(const b of bots){const d=b.position.distanceTo(player.position);const toward=player.position.clone().sub(b.position);toward.y=0;if(d>2.8)b.position.addScaledVector(toward.normalize(),dt*2.2);b.lookAt(player.position.x,0,player.position.z);b.userData.cd-=dt;if(b.userData.cd<=0&&d<22){hp-=5;b.userData.cd=1.25;document.getElementById('hp').textContent='HP '+Math.max(0,hp)}}
+ for(let i=bullets.length-1;i>=0;i--){let q=bullets[i];q.mesh.position.addScaledVector(q.vel,dt);q.life-=dt;let hit=false;for(let j=bots.length-1;j>=0;j--){if(q.mesh.position.distanceTo(bots[j].position.clone().add(v(0,1,0)))<.8){bots[j].userData.hp-=q.damage;hit=true;if(bots[j].userData.hp<=0){scene.remove(bots[j]);bots.splice(j,1);kills++;document.getElementById('kills').textContent=kills;document.getElementById('left').textContent=bots.length}break}}if(hit||q.life<=0){scene.remove(q.mesh);bullets.splice(i,1)}}
+ if(hp<=0)end('GAME OVER');else if(!bots.length)end('WINNER!')}
+ const camDistance=scoped?4.2:7;const camOffset=v(Math.sin(cameraYaw)*camDistance,scoped?3.1:4.2,Math.cos(cameraYaw)*camDistance);camera.position.copy(player.position).add(camOffset);camera.lookAt(player.position.clone().add(v(0,1.1,0)));renderer.render(scene,camera)}
+let prev=performance.now();function loop(now){let dt=Math.min((now-prev)/1000,.04);prev=now;update(dt);requestAnimationFrame(loop)}requestAnimationFrame(loop);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+document.getElementById('start').onclick=reset;document.getElementById('fire').addEventListener('pointerdown',e=>{e.preventDefault();shoot()});document.getElementById('jump').addEventListener('pointerdown',e=>{e.preventDefault();if(active)jump=.45});
+const stick=document.getElementById('stick'),knob=document.getElementById('knob');let dragging=false;
+function stickMove(e){const r=stick.getBoundingClientRect();let dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,l=Math.hypot(dx,dy),m=38;if(l>m){dx=dx/l*m;dy=dy/l*m}move={x:dx/m,y:dy/m};knob.style.transform=`translate(${dx}px,${dy}px)`}
+stick.addEventListener('pointerdown',e=>{dragging=true;stick.setPointerCapture(e.pointerId);stickMove(e)});stick.addEventListener('pointermove',e=>{if(dragging)stickMove(e)});function stop(){dragging=false;move={x:0,y:0};knob.style.transform='translate(0,0)'}stick.addEventListener('pointerup',stop);stick.addEventListener('pointercancel',stop);
+let lookX=null;renderer.domElement.addEventListener('pointerdown',e=>{lookX=e.clientX});renderer.domElement.addEventListener('pointermove',e=>{if(lookX!==null){cameraYaw-=(e.clientX-lookX)*.008;lookX=e.clientX}});renderer.domElement.addEventListener('pointerup',()=>lookX=null);renderer.domElement.addEventListener('pointercancel',()=>lookX=null);
+})();
+</script>
+</body></html>
